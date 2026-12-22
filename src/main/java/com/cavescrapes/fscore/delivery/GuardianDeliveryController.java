@@ -4,6 +4,8 @@ import com.cavescrapes.fscore.bff.BastionAuthClient;
 import com.cavescrapes.fscore.bff.BffSessionStore;
 import com.cavescrapes.fscore.delivery.api.dto.DeliveryCompletionRequest;
 import com.cavescrapes.fscore.delivery.api.dto.DeliveryCompletionResponse;
+import com.cavescrapes.fscore.delivery.api.dto.DeliveryExceptionRequest;
+import com.cavescrapes.fscore.delivery.api.dto.DeliveryExceptionResponse;
 import com.cavescrapes.fscore.delivery.application.DeliveryService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -67,6 +69,26 @@ public class GuardianDeliveryController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(deliveryService.completeDelivery(luggageId, guardianId, requestBody));
+    }
+
+    @PostMapping("/api/v1/guardian/bookings/{luggageId}/delivery-exceptions")
+    public ResponseEntity<DeliveryExceptionResponse> reportDeliveryException(
+            @PathVariable UUID luggageId,
+            @RequestBody DeliveryExceptionRequest requestBody,
+            HttpServletRequest request
+    ) {
+        if (requestBody == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Delivery exception request is required");
+        }
+        try {
+            requestBody.validate();
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid delivery exception request", ex);
+        }
+        UUID guardianId = parseSubject(authenticatedUser(request).subjectId());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(deliveryService.reportDeliveryException(luggageId, guardianId, requestBody));
     }
 
     private BastionAuthClient.UserClaims authenticatedUser(HttpServletRequest request) {

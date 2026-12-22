@@ -230,6 +230,16 @@ public class Luggage {
         return dropoffLocationRef;
     }
 
+    public void updateDropoffLocationRef(String dropoffLocationRef) {
+        if (actualDeliveryTime != null) {
+            throw new IllegalStateException("A delivered booking cannot change its dropoff location");
+        }
+        this.dropoffLocationRef = requireNonBlank(dropoffLocationRef, "dropoffLocationRef");
+        if (this.dropoffLocationRef.length() > 255) {
+            throw new IllegalArgumentException("dropoffLocationRef must not exceed 255 characters");
+        }
+    }
+
     public Instant getScheduledPickupTime() {
         return scheduledPickupTime;
     }

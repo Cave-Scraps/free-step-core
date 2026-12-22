@@ -265,6 +265,7 @@ public class StoreService {
                 .toList();
         return new CustomerTrackingResponse(
                 currentLocation.luggageId(),
+                luggage.getDropoffLocationRef(),
                 currentLocation.currentLocationType(),
                 currentLocation.storedPlace(),
                 currentLocation.guardianPosition(),

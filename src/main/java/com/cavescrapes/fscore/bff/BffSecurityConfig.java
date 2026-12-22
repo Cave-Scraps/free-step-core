@@ -68,6 +68,9 @@ public class BffSecurityConfig {
                                 "/api/v1/customer/bookings/*/tracking")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET,
+                                "/api/v1/dispatcher/delivery-exceptions")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET,
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**")
                         .permitAll()
                         .requestMatchers(HttpMethod.PATCH,
@@ -86,6 +89,7 @@ public class BffSecurityConfig {
                                 "/api/v1/guardian/bookings/*/pickup-exceptions",
                                 "/api/v1/guardian/bookings/*/delivery-otp",
                                 "/api/v1/guardian/bookings/*/delivery-completion",
+                                "/api/v1/guardian/bookings/*/delivery-exceptions",
                                 "/api/v1/stores/registrations",
                                 "/api/v1/guardian/bookings/*/store-location",
                                 "/api/v1/guardian/bookings/*/store-location/retrieved")

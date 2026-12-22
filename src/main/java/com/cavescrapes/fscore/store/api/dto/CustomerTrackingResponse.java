@@ -10,6 +10,7 @@ import java.util.UUID;
 
 public record CustomerTrackingResponse(
         UUID luggageId,
+        String dropoffLocationRef,
         LocationType currentLocationType,
         StoredPlace storedPlace,
         GuardianPosition guardianPosition,
