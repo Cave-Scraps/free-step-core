@@ -82,7 +82,10 @@ public class BffSecurityConfig {
                                 "/api/v1/dispatcher/bookings/*/pickup-assignment",
                                 "/api/v1/guardian/bookings/*/accept-pickup",
                                 "/api/v1/guardian/bookings/*/pickup-completion",
+                                "/api/v1/guardian/bookings/*/pickup-otp",
                                 "/api/v1/guardian/bookings/*/pickup-exceptions",
+                                "/api/v1/guardian/bookings/*/delivery-otp",
+                                "/api/v1/guardian/bookings/*/delivery-completion",
                                 "/api/v1/stores/registrations",
                                 "/api/v1/guardian/bookings/*/store-location",
                                 "/api/v1/guardian/bookings/*/store-location/retrieved")

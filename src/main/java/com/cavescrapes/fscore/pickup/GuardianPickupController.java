@@ -49,6 +49,18 @@ public class GuardianPickupController {
                 .body(pickupService.assignedPickups(guardianId));
     }
 
+    @PostMapping("/api/v1/guardian/bookings/{luggageId}/pickup-otp")
+    public ResponseEntity<Void> requestPickupOtp(
+            @PathVariable UUID luggageId,
+            HttpServletRequest request
+    ) {
+        UUID guardianId = parseSubject(authenticatedUser(request).subjectId());
+        pickupService.requestPickupOtp(luggageId, guardianId);
+        return ResponseEntity.accepted()
+                .cacheControl(CacheControl.noStore())
+                .build();
+    }
+
     @GetMapping("/api/v1/guardian/bookings/{luggageId}/pickup-details")
     public ResponseEntity<GuardianPickupDetails> pickupDetails(
             @PathVariable UUID luggageId,

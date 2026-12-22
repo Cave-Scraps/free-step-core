@@ -92,6 +92,35 @@ public class PickupService {
     }
 
     @Transactional(readOnly = true)
+    public void requestPickupOtp(UUID luggageId, UUID guardianId) {
+        Objects.requireNonNull(guardianId, "guardianId must not be null");
+        guardianService.requireApprovedGuardian(guardianId.toString());
+        Luggage luggage = luggageRepository.findById(luggageId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Luggage booking not found"));
+        if (luggage.isCancelled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Luggage booking is cancelled");
+        }
+        List<LuggageAssignment> guardianAssignments = activePickupAssignments(luggageId).stream()
+                .filter(assignment -> guardianId.equals(assignment.getGuardianId()))
+                .toList();
+        if (guardianAssignments.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Assigned pickup booking not found");
+        }
+        if (guardianAssignments.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Multiple active pickup assignments exist");
+        }
+        AssignmentStatus status = guardianAssignments.get(0).getStatus();
+        if (status != AssignmentStatus.ACCEPTED && status != AssignmentStatus.IN_PROGRESS) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Guardian must accept the pickup before requesting its OTP");
+        }
+
+        // TODO: Ask the Notification service to send a pickup OTP to the customer.
+        throw new ResponseStatusException(
+                HttpStatus.NOT_IMPLEMENTED, "Notification service integration is pending");
+    }
+
+    @Transactional(readOnly = true)
     public GuardianPickupDetails pickupDetails(UUID luggageId, UUID guardianId) {
         Objects.requireNonNull(guardianId, "guardianId must not be null");
         guardianService.requireApprovedGuardian(guardianId.toString());
