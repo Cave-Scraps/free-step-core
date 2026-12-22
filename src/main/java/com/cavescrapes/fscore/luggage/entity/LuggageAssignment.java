@@ -78,6 +78,9 @@ public class LuggageAssignment {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "current_location_ref", columnDefinition = "jsonb")
     private Map<String, Object> currentLocationRef;
@@ -175,6 +178,30 @@ public class LuggageAssignment {
     public void recordActualPickupTime(Instant actualPickupTime) {
         this.actualPickupTime = Objects.requireNonNull(
                 actualPickupTime, "actualPickupTime must not be null");
+    }
+
+    public void completePickup(Instant completedAt) {
+        if (legType != LegType.PICKUP
+                || (status != AssignmentStatus.ACCEPTED && status != AssignmentStatus.IN_PROGRESS)) {
+            throw new IllegalStateException("Only an accepted pickup leg can be completed");
+        }
+        Instant completionTime = Objects.requireNonNull(completedAt, "completedAt must not be null");
+        status = AssignmentStatus.COMPLETED;
+        actualPickupTime = completionTime;
+        this.completedAt = completionTime;
+    }
+
+    public void cancelPickup(Instant cancelledAt) {
+        if (legType != LegType.PICKUP
+                || (status != AssignmentStatus.ACCEPTED && status != AssignmentStatus.IN_PROGRESS)) {
+            throw new IllegalStateException("Only an accepted pickup leg can be cancelled");
+        }
+        this.status = AssignmentStatus.CANCELLED;
+        this.cancelledAt = Objects.requireNonNull(cancelledAt, "cancelledAt must not be null");
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
     }
 
     public Instant getCompletedAt() {

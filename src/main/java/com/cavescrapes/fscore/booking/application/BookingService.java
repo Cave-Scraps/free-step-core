@@ -1,23 +1,10 @@
 package com.cavescrapes.fscore.booking.application;
 
-import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.UUID;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
 import com.cavescrapes.fscore.booking.api.dto.CreateBookingRequest;
 import com.cavescrapes.fscore.booking.api.dto.CreateBookingResponse;
 import com.cavescrapes.fscore.booking.api.dto.BookingAcceptedResponse;
 import com.cavescrapes.fscore.booking.api.dto.PickupAssignmentResponse;
+import com.cavescrapes.fscore.guardian.application.GuardianService;
 import com.cavescrapes.fscore.luggage.entity.Luggage;
 import com.cavescrapes.fscore.luggage.entity.LuggageAssignment;
 import com.cavescrapes.fscore.luggage.entity.LuggageAssignment.AssignmentStatus;
@@ -26,7 +13,18 @@ import com.cavescrapes.fscore.luggage.entity.LuggagePiece;
 import com.cavescrapes.fscore.luggage.repository.LuggageAssignmentRepository;
 import com.cavescrapes.fscore.luggage.repository.LuggagePieceRepository;
 import com.cavescrapes.fscore.luggage.repository.LuggageRepository;
-import com.cavescrapes.fscore.guardian.application.GuardianService;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class BookingService {
@@ -59,65 +57,12 @@ public class BookingService {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
-    @Transactional
-    public CreateBookingResponse createBooking(UUID customerId, CreateBookingRequest request) {
-        Objects.requireNonNull(customerId, "customerId must not be null");
-        Objects.requireNonNull(request, "request must not be null");
-        request.validate();
-
-        BigDecimal estimatedTotalKg = request.pieces().stream()
-                .map(CreateBookingRequest.PieceRequest::estimatedWeightKg)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        // TODO: Ask Navigation to assess the requested schedule and calculate the estimated pickup time.
-        Luggage luggage = luggageRepository.save(new Luggage(
-                createReferenceCode(),
-                customerId,
-                request.pickupLocationRef().trim(),
-                request.dropoffLocationRef().trim(),
-                request.scheduledPickupTime(),
-                null,
-                request.scheduledDeliveryTime(),
-                null,
-                request.pieces().size(),
-                estimatedTotalKg,
-                null
-        ));
-
-        List<LuggagePiece> pieces = new ArrayList<>(request.pieces().size());
-        for (int index = 0; index < request.pieces().size(); index++) {
-            CreateBookingRequest.PieceRequest requestPiece = request.pieces().get(index);
-            pieces.add(new LuggagePiece(
-                    luggage,
-                    index + 1,
-                    requestPiece.pieceType(),
-                    requestPiece.serviceType(),
-                    null,
-                    requestPiece.description(),
-                    requestPiece.imageUrls(),
-                    requestPiece.estimatedWeightKg(),
-                    null
-            ));
-        }
-        luggagePieceRepository.saveAll(pieces);
-
-        // TODO: Notify eligible guardians after the booking is committed.
-        return new CreateBookingResponse(
-                luggage.getId(),
-                luggage.getReferenceCode(),
-                luggage.getScheduledPickupTime(),
-                luggage.getEstimatedPickupTime(),
-                luggage.getScheduledDeliveryTime(),
-                luggage.getPieceCount(),
-                luggage.getEstimatedTotalKg(),
-                luggage.getCreatedAt()
-        );
-    }
-
-    // TODO: Notify the assigned Guardian once a new dispatcher assignment commits.
+    // TODO: Notify the assigned Guardian after the assignment commits.
     @Transactional
     public PickupAssignmentResponse assignPickup(UUID luggageId, UUID guardianId) {
         Objects.requireNonNull(guardianId, "guardianId must not be null");
         Luggage luggage = lockLuggage(luggageId);
+        ensureBookingNotCancelled(luggage);
         guardianService.requireApprovedGuardian(guardianId.toString());
 
         List<LuggageAssignment> activeAssignments = activePickupAssignments(luggageId);
@@ -149,11 +94,12 @@ public class BookingService {
         return toPickupAssignmentResponse(assignment);
     }
 
-    // TODO: Notify the booking customer once pickup is accepted; send only after commit.
+    // TODO: Notify the booking customer after pickup acceptance commits.
     @Transactional
     public BookingAcceptedResponse acceptPickup(UUID luggageId, UUID guardianId) {
         Objects.requireNonNull(guardianId, "guardianId must not be null");
         Luggage luggage = lockLuggage(luggageId);
+        ensureBookingNotCancelled(luggage);
         guardianService.requireApprovedGuardian(guardianId.toString());
 
         List<LuggageAssignment> activeAssignments = activePickupAssignments(luggageId);
@@ -189,6 +135,68 @@ public class BookingService {
         return toBookingAcceptedResponse(assignment);
     }
 
+    @Transactional
+    public CreateBookingResponse createBooking(UUID customerId, CreateBookingRequest request) {
+        Objects.requireNonNull(customerId, "customerId must not be null");
+        Objects.requireNonNull(request, "request must not be null");
+        request.validate();
+
+        BigDecimal estimatedTotalKg = request.pieces().stream()
+                .map(CreateBookingRequest.PieceRequest::estimatedWeightKg)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // TODO: Ask Navigation to assess the requested schedule and calculate the estimated pickup time.
+        Luggage luggage = luggageRepository.save(new Luggage(
+                createReferenceCode(),
+                customerId,
+                request.pickupLocationRef().trim(),
+                request.dropoffLocationRef().trim(),
+                request.scheduledPickupTime(),
+                null,
+                request.scheduledDeliveryTime(),
+                null,
+                request.pieces().size(),
+                estimatedTotalKg,
+                null
+        ));
+
+        ArrayList<LuggagePiece> pieces = new ArrayList<>(request.pieces().size());
+        for (int index = 0; index < request.pieces().size(); index++) {
+            CreateBookingRequest.PieceRequest requestPiece = request.pieces().get(index);
+            pieces.add(new LuggagePiece(
+                    luggage,
+                    index + 1,
+                    requestPiece.pieceType(),
+                    requestPiece.serviceType(),
+                    null,
+                    requestPiece.description(),
+                    requestPiece.imageUrls(),
+                    requestPiece.estimatedWeightKg(),
+                    null
+            ));
+        }
+        luggagePieceRepository.saveAll(pieces);
+
+        // TODO: Notify eligible guardians after the booking is committed.
+        return new CreateBookingResponse(
+                luggage.getId(),
+                luggage.getReferenceCode(),
+                luggage.getScheduledPickupTime(),
+                luggage.getEstimatedPickupTime(),
+                luggage.getScheduledDeliveryTime(),
+                luggage.getPieceCount(),
+                luggage.getEstimatedTotalKg(),
+                luggage.getCreatedAt()
+        );
+    }
+
+    private String createReferenceCode() {
+        return "FS-" + UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 16)
+                .toUpperCase(Locale.ROOT);
+    }
+
     private Luggage lockLuggage(UUID luggageId) {
         Objects.requireNonNull(luggageId, "luggageId must not be null");
         return luggageRepository.findByIdForUpdate(luggageId)
@@ -204,6 +212,12 @@ public class BookingService {
         if (luggageAssignmentRepository.existsByLuggage_IdAndLegTypeAndStatus(
                 luggageId, LegType.PICKUP, AssignmentStatus.COMPLETED)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Pickup booking is already completed");
+        }
+    }
+
+    private void ensureBookingNotCancelled(Luggage luggage) {
+        if (luggage.isCancelled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Luggage booking is cancelled");
         }
     }
 
@@ -229,13 +243,5 @@ public class BookingService {
                 assignment.getAssignedAt(),
                 assignment.getAcceptedAt()
         );
-    }
-
-    private String createReferenceCode() {
-        return "FS-" + UUID.randomUUID()
-                .toString()
-                .replace("-", "")
-                .substring(0, 16)
-                .toUpperCase(Locale.ROOT);
     }
 }

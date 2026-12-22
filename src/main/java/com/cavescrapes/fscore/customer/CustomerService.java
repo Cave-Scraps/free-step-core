@@ -42,6 +42,11 @@ public class CustomerService {
         return profile;
     }
 
+    public CustomerContact contact(UUID customerId) {
+        BastionAuthClient.UserContact contact = bastionAuthClient.customerContact(customerId);
+        return new CustomerContact(contact.displayName(), contact.phoneNumber());
+    }
+
     public BastionAuthClient.UserProfile updateProfile(
             String accessToken,
             String displayName,
@@ -73,5 +78,8 @@ public class CustomerService {
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid customer subject", ex);
         }
+    }
+
+    public record CustomerContact(String displayName, String phoneNumber) {
     }
 }

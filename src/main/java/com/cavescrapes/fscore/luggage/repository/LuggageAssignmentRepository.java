@@ -14,6 +14,12 @@ public interface LuggageAssignmentRepository extends JpaRepository<LuggageAssign
 
     List<LuggageAssignment> findAllByGuardianIdOrderByAssignedAtDesc(UUID guardianId);
 
+    List<LuggageAssignment> findAllByGuardianIdAndLegTypeAndStatusInOrderByAssignedAtDesc(
+            UUID guardianId,
+            LegType legType,
+            Collection<AssignmentStatus> statuses
+    );
+
     List<LuggageAssignment> findAllByLuggage_IdAndLegTypeAndStatusIn(
             UUID luggageId,
             LegType legType,

@@ -59,7 +59,9 @@ public class BffSecurityConfig {
                                 "/api/v1/customer/login", "/api/v1/customer/callback", "/api/v1/customer/me",
                                 "/api/v1/customer/profile",
                                 "/api/guardian/login", "/api/guardian/me", "/api/guardian/profile",
-                                "/api/v1/guardian/login", "/api/v1/guardian/me", "/api/v1/guardian/profile")
+                                "/api/v1/guardian/login", "/api/v1/guardian/me", "/api/v1/guardian/profile",
+                                "/api/v1/guardian/bookings/pickups",
+                                "/api/v1/guardian/bookings/*/pickup-details")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**")
@@ -74,7 +76,9 @@ public class BffSecurityConfig {
                                 "/api/v1/customer/logout", "/api/v1/customer/bookings",
                                 "/api/guardian/register", "/api/v1/guardian/register",
                                 "/api/v1/dispatcher/bookings/*/pickup-assignment",
-                                "/api/v1/guardian/bookings/*/accept-pickup")
+                                "/api/v1/guardian/bookings/*/accept-pickup",
+                                "/api/v1/guardian/bookings/*/pickup-completion",
+                                "/api/v1/guardian/bookings/*/pickup-exceptions")
                         .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info")
                         .permitAll()

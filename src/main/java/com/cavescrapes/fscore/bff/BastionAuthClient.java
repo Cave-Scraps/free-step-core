@@ -92,6 +92,19 @@ public class BastionAuthClient {
                 .body(UserProfile.class)));
     }
 
+    public UserContact customerContact(UUID customerId) {
+        Objects.requireNonNull(customerId, "customerId must not be null");
+        if (clientSecret.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "Bastion OAuth client secret is not configured");
+        }
+        return execute(() -> required(restClient.get()
+                .uri(authApiUri + "/service/users/{userId}/contact", customerId)
+                .headers(headers -> headers.setBasicAuth(clientId, clientSecret, StandardCharsets.UTF_8))
+                .retrieve()
+                .body(UserContact.class)));
+    }
+
     public UserProfile updateProfile(String accessToken, String displayName, String phoneNumber) {
         ProfileUpdateRequest request = new ProfileUpdateRequest(displayName, phoneNumber);
         return execute(() -> required(restClient.method(HttpMethod.PATCH)
@@ -187,5 +200,8 @@ public class BastionAuthClient {
         public UserProfile {
             roles = roles == null ? List.of() : List.copyOf(roles);
         }
+    }
+
+    public record UserContact(String displayName, String phoneNumber) {
     }
 }

@@ -178,6 +178,12 @@ public class LuggagePiece {
         return verifiedWeightKg;
     }
 
+    public void recordVerifiedWeight(BigDecimal verifiedWeightKg) {
+        this.verifiedWeightKg = nonNegativeOrNull(
+                Objects.requireNonNull(verifiedWeightKg, "verifiedWeightKg must not be null"),
+                "verifiedWeightKg");
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
