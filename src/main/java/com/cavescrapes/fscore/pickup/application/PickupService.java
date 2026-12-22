@@ -202,6 +202,7 @@ public class PickupService {
         Objects.requireNonNull(guardianId, "guardianId must not be null");
         Objects.requireNonNull(request, "request must not be null");
         request.validate();
+        // TODO: Ask the Notification service to validate request.customerOtp() before completing pickup.
 
         Luggage luggage = lockLuggage(luggageId);
         guardianService.requireApprovedGuardian(guardianId.toString());

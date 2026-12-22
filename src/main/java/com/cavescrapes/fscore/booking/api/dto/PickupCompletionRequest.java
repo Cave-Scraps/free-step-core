@@ -12,7 +12,7 @@ import java.util.UUID;
 public record PickupCompletionRequest(
         List<VerifiedPieceRequest> pieces,
         List<UUID> missingBookedPieceIds,
-        boolean customerAcknowledged
+        String customerOtp
 ) {
 
     public record VerifiedPieceRequest(
@@ -27,8 +27,8 @@ public record PickupCompletionRequest(
     }
 
     public void validate() {
-        if (!customerAcknowledged) {
-            throw new IllegalArgumentException("Customer acknowledgement is required");
+        if (customerOtp == null || customerOtp.isBlank() || customerOtp.length() > 128) {
+            throw new IllegalArgumentException("A customer OTP of at most 128 characters is required");
         }
         if (pieces == null || pieces.isEmpty()) {
             throw new IllegalArgumentException("At least one collected luggage piece is required");
