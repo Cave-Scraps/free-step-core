@@ -4,6 +4,10 @@ import com.cavescraps.fscore.booking.api.dto.CreateBookingRequest;
 import com.cavescraps.fscore.booking.api.dto.CreateBookingResponse;
 import com.cavescraps.fscore.booking.api.dto.BookingAcceptedResponse;
 import com.cavescraps.fscore.booking.api.dto.PickupAssignmentResponse;
+import com.cavescraps.fscore.booking.api.dto.CustomerBookingHistoryItem;
+import com.cavescraps.fscore.booking.api.dto.CustomerBookingHistoryItem.Status;
+import com.cavescraps.fscore.common.api.dto.PageResponse;
+import com.cavescraps.fscore.common.application.HistoryQuerySupport;
 import com.cavescraps.fscore.guardian.application.GuardianService;
 import com.cavescraps.fscore.luggage.entity.Luggage;
 import com.cavescraps.fscore.luggage.entity.LuggageAssignment;
@@ -21,6 +25,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.time.Instant;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -186,6 +192,49 @@ public class BookingService {
                 luggage.getPieceCount(),
                 luggage.getEstimatedTotalKg(),
                 luggage.getCreatedAt()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<CustomerBookingHistoryItem> bookingHistory(
+            UUID customerId,
+            Status status,
+            Instant from,
+            Instant to,
+            String search,
+            int page,
+            int size
+    ) {
+        Objects.requireNonNull(customerId, "customerId must not be null");
+        HistoryQuerySupport.validateDateRange(from, to);
+        String normalizedSearch = HistoryQuerySupport.normalizeSearch(search, 64);
+        Page<Luggage> bookings = luggageRepository.findBookingHistory(
+                customerId,
+                status == null ? null : status.name(),
+                from,
+                to,
+                normalizedSearch,
+                HistoryQuerySupport.pageable(page, size, "createdAt")
+        );
+        return PageResponse.from(bookings.map(this::toBookingHistoryItem));
+    }
+
+    private CustomerBookingHistoryItem toBookingHistoryItem(Luggage luggage) {
+        Status status = luggage.isCancelled()
+                ? Status.CANCELLED
+                : luggage.getActualDeliveryTime() == null ? Status.ACTIVE : Status.DELIVERED;
+        return new CustomerBookingHistoryItem(
+                luggage.getId(),
+                luggage.getReferenceCode(),
+                status,
+                luggage.getPickupLocationRef(),
+                luggage.getDropoffLocationRef(),
+                luggage.getScheduledPickupTime(),
+                luggage.getScheduledDeliveryTime(),
+                luggage.getActualDeliveryTime(),
+                luggage.getCreatedAt(),
+                luggage.getPieceCount(),
+                luggage.getEstimatedTotalKg()
         );
     }
 

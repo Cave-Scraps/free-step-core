@@ -2,13 +2,18 @@ package com.cavescraps.fscore.pickup;
 
 import com.cavescraps.fscore.bff.BastionAuthClient;
 import com.cavescraps.fscore.bff.BffSessionStore;
+import com.cavescraps.fscore.common.api.dto.PageResponse;
+import com.cavescraps.fscore.common.application.HistoryQuerySupport;
+import com.cavescraps.fscore.luggage.entity.LuggageAssignment.AssignmentStatus;
 import com.cavescraps.fscore.pickup.api.dto.GuardianPickupDetails;
+import com.cavescraps.fscore.pickup.api.dto.GuardianPickupHistoryItem;
 import com.cavescraps.fscore.pickup.api.dto.GuardianPickupSummary;
 import com.cavescraps.fscore.pickup.api.dto.PickupExceptionRequest;
 import com.cavescraps.fscore.pickup.api.dto.PickupExceptionResponse;
 import com.cavescraps.fscore.pickup.application.PickupService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -21,8 +26,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.RequestParam;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
+@Tag(name = "pickup")
 public class GuardianPickupController {
 
     private static final String BFF_COOKIE_NAME = "__Host-Http-FS_SESSION";
@@ -47,6 +55,22 @@ public class GuardianPickupController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(pickupService.assignedPickups(guardianId));
+    }
+
+    @GetMapping("/api/v1/guardian/bookings/pickups/history")
+    public ResponseEntity<PageResponse<GuardianPickupHistoryItem>> pickupHistory(
+            @RequestParam(required = false) AssignmentStatus status,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "" + HistoryQuerySupport.DEFAULT_PAGE_SIZE) int size,
+            HttpServletRequest request
+    ) {
+        UUID guardianId = parseSubject(authenticatedUser(request).subjectId());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(pickupService.pickupHistory(guardianId, status, from, to, search, page, size));
     }
 
     @PostMapping("/api/v1/guardian/bookings/{luggageId}/pickup-otp")

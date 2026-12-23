@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface GuardianEarningRepository extends JpaRepository<GuardianEarning, UUID> {
 
@@ -15,6 +16,18 @@ public interface GuardianEarningRepository extends JpaRepository<GuardianEarning
     Optional<GuardianEarning> findByLuggage_Id(UUID luggageId);
 
     long countByGuardianIdAndStatus(UUID guardianId, Status status);
+
+    @Query("""
+            select coalesce(sum(earning.earningAmountMinor), 0)
+            from GuardianEarning earning
+            where earning.guardianId = :guardianId
+              and earning.currency = :currency
+              and earning.status = com.cavescraps.fscore.guardian.earnings.entity.GuardianEarning.Status.ACCRUED
+            """)
+    long sumAccruedAmount(
+            @Param("guardianId") UUID guardianId,
+            @Param("currency") String currency
+    );
 
     @Query("""
             select earning.currency as currency,

@@ -11,7 +11,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.time.Instant;
 
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +24,8 @@ import com.cavescraps.fscore.booking.api.dto.PickupCompletionResponse;
 import com.cavescraps.fscore.booking.api.dto.PickupCompletionResponse.InventoryStatus;
 import com.cavescraps.fscore.booking.api.dto.PickupCompletionResponse.PieceComparison;
 import com.cavescraps.fscore.booking.api.dto.PickupCompletionResponse.PricingUpdate;
+import com.cavescraps.fscore.common.api.dto.PageResponse;
+import com.cavescraps.fscore.common.application.HistoryQuerySupport;
 import com.cavescraps.fscore.customer.CustomerService;
 import com.cavescraps.fscore.guardian.application.GuardianService;
 import com.cavescraps.fscore.luggage.entity.Luggage;
@@ -37,6 +41,7 @@ import com.cavescraps.fscore.luggage.repository.LuggageRepository;
 import com.cavescraps.fscore.luggage.repository.PickupCompletionRepository;
 import com.cavescraps.fscore.pickup.api.dto.GuardianPickupDetails;
 import com.cavescraps.fscore.pickup.api.dto.GuardianPickupDetails.BookedPiece;
+import com.cavescraps.fscore.pickup.api.dto.GuardianPickupHistoryItem;
 import com.cavescraps.fscore.pickup.api.dto.GuardianPickupSummary;
 import com.cavescraps.fscore.pickup.api.dto.PickupExceptionRequest;
 import com.cavescraps.fscore.pickup.api.dto.PickupExceptionResponse;
@@ -89,6 +94,32 @@ public class PickupService {
                 .stream()
                 .map(this::toGuardianPickupSummary)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<GuardianPickupHistoryItem> pickupHistory(
+            UUID guardianId,
+            AssignmentStatus status,
+            Instant from,
+            Instant to,
+            String search,
+            int page,
+            int size
+    ) {
+        Objects.requireNonNull(guardianId, "guardianId must not be null");
+        guardianService.requireApprovedGuardian(guardianId.toString());
+        HistoryQuerySupport.validateDateRange(from, to);
+        String normalizedSearch = HistoryQuerySupport.normalizeSearch(search, 255);
+        Page<LuggageAssignment> assignments = luggageAssignmentRepository.findPickupHistory(
+                guardianId,
+                LegType.PICKUP,
+                status,
+                from,
+                to,
+                normalizedSearch,
+                HistoryQuerySupport.pageable(page, size, "assignedAt")
+        );
+        return PageResponse.from(assignments.map(this::toPickupHistoryItem));
     }
 
     @Transactional(readOnly = true)
@@ -168,6 +199,26 @@ public class PickupService {
                 luggage.getPieceCount(),
                 luggage.getEstimatedTotalKg(),
                 pieces
+        );
+    }
+
+    private GuardianPickupHistoryItem toPickupHistoryItem(LuggageAssignment assignment) {
+        Luggage luggage = assignment.getLuggage();
+        return new GuardianPickupHistoryItem(
+                assignment.getId(),
+                luggage.getId(),
+                luggage.getReferenceCode(),
+                luggage.getPickupLocationRef(),
+                assignment.getStatus(),
+                assignment.getAssignedAt(),
+                assignment.getAcceptedAt(),
+                assignment.getActualPickupTime(),
+                assignment.getCompletedAt(),
+                assignment.getCancelledAt(),
+                luggage.getScheduledPickupTime(),
+                luggage.getEstimatedPickupTime(),
+                luggage.getPieceCount(),
+                luggage.getEstimatedTotalKg()
         );
     }
 
