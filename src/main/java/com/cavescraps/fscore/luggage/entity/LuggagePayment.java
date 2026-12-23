@@ -59,6 +59,9 @@ public class LuggagePayment {
     @Column(name = "quoted_amount_minor", nullable = false)
     private long quotedAmountMinor;
 
+    @Column(name = "service_amount_minor")
+    private Long serviceAmountMinor;
+
     @Column(name = "verified_amount_minor")
     private Long verifiedAmountMinor;
 
@@ -160,6 +163,17 @@ public class LuggagePayment {
 
     public Long getVerifiedAmountMinor() {
         return verifiedAmountMinor;
+    }
+
+    public Long getServiceAmountMinor() {
+        return serviceAmountMinor;
+    }
+
+    public void recordServiceAmountMinor(long serviceAmountMinor) {
+        if (serviceAmountMinor < 0) {
+            throw new IllegalArgumentException("serviceAmountMinor must not be negative");
+        }
+        this.serviceAmountMinor = serviceAmountMinor;
     }
 
     public PaymentStatus getPaymentStatus() {

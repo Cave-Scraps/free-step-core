@@ -59,6 +59,8 @@ public class BffSecurityConfig {
                                 "/api/v1/guardian/login", "/api/v1/guardian/me", "/api/v1/guardian/profile",
                                 "/api/v1/guardian/bookings/pickups",
                                 "/api/v1/guardian/bookings/*/pickup-details",
+                                "/api/v1/guardian/earnings",
+                                "/api/v1/guardian/earnings/transactions",
                                 "/api/v1/stores/registrations/me",
                                 "/api/v1/guardian/stores",
                                 "/api/v1/guardian/bookings/*/location",

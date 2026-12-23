@@ -19,6 +19,7 @@ import com.cavescraps.fscore.delivery.entity.DeliveryException;
 import com.cavescraps.fscore.delivery.entity.DeliveryException.EscalationStatus;
 import com.cavescraps.fscore.delivery.repository.DeliveryExceptionRepository;
 import com.cavescraps.fscore.guardian.application.GuardianService;
+import com.cavescraps.fscore.guardian.earnings.application.GuardianEarningsService;
 import com.cavescraps.fscore.luggage.entity.Luggage;
 import com.cavescraps.fscore.luggage.entity.LuggageAssignment;
 import com.cavescraps.fscore.luggage.entity.LuggageAssignment.AssignmentStatus;
@@ -44,6 +45,7 @@ public class DeliveryService {
     private final LuggageStorageLocationRepository luggageStorageLocationRepository;
     private final DeliveryExceptionRepository deliveryExceptionRepository;
     private final GuardianService guardianService;
+    private final GuardianEarningsService guardianEarningsService;
     private final Clock clock;
 
     public DeliveryService(
@@ -52,6 +54,7 @@ public class DeliveryService {
             LuggageStorageLocationRepository luggageStorageLocationRepository,
             DeliveryExceptionRepository deliveryExceptionRepository,
             GuardianService guardianService,
+            GuardianEarningsService guardianEarningsService,
             Clock clock
     ) {
         this.luggageRepository = Objects.requireNonNull(luggageRepository, "luggageRepository must not be null");
@@ -62,6 +65,8 @@ public class DeliveryService {
         this.deliveryExceptionRepository = Objects.requireNonNull(
                 deliveryExceptionRepository, "deliveryExceptionRepository must not be null");
         this.guardianService = Objects.requireNonNull(guardianService, "guardianService must not be null");
+        this.guardianEarningsService = Objects.requireNonNull(
+                guardianEarningsService, "guardianEarningsService must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -93,6 +98,7 @@ public class DeliveryService {
         deliveryAssignment.setDeliveryDropoffLocationRef(context.luggage().getDropoffLocationRef());
         deliveryAssignment.completeDelivery(deliveredAt);
         context.luggage().recordActualDeliveryTime(deliveredAt);
+        guardianEarningsService.recordDeliveryCompletion(context.luggage(), deliveryAssignment);
         return new DeliveryCompletionResponse(context.luggage().getId(), guardianId, deliveredAt);
     }
 
