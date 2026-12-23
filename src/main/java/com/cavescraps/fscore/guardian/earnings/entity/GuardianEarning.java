@@ -48,8 +48,8 @@ public class GuardianEarning {
     @Column(name = "share_basis_points", nullable = false)
     private int shareBasisPoints;
 
-    @Column(name = "service_amount_minor")
-    private Long serviceAmountMinor;
+    @Column(name = "service_fees_amount_minor")
+    private Long serviceFeesAmountMinor;
 
     @Column(name = "currency", length = 3)
     private String currency;
@@ -72,7 +72,7 @@ public class GuardianEarning {
             LuggageAssignment deliveryAssignment,
             UUID guardianId,
             int shareBasisPoints,
-            Long serviceAmountMinor,
+            Long serviceFeesAmountMinor,
             String currency,
             boolean paymentCaptured,
             Instant recordedAt
@@ -90,41 +90,41 @@ public class GuardianEarning {
         }
         this.shareBasisPoints = shareBasisPoints;
         this.recordedAt = Objects.requireNonNull(recordedAt, "recordedAt must not be null");
-        reconcile(serviceAmountMinor, currency, paymentCaptured);
+        reconcile(serviceFeesAmountMinor, currency, paymentCaptured);
     }
 
-    public void reconcile(Long serviceAmountMinor, String currency, boolean paymentCaptured) {
+    public void reconcile(Long serviceFeesAmountMinor, String currency, boolean paymentCaptured) {
         if (status == Status.ACCRUED) {
-            if (!Objects.equals(this.serviceAmountMinor, serviceAmountMinor)
+            if (!Objects.equals(this.serviceFeesAmountMinor, serviceFeesAmountMinor)
                     || !Objects.equals(this.currency, normalizeCurrency(currency))
                     || !paymentCaptured) {
                 throw new IllegalStateException("An accrued Guardian earning cannot be changed");
             }
             return;
         }
-        if (serviceAmountMinor == null) {
-            this.serviceAmountMinor = null;
+        if (serviceFeesAmountMinor == null) {
+            this.serviceFeesAmountMinor = null;
             this.currency = null;
             this.earningAmountMinor = null;
             this.status = Status.PENDING_PRICING;
             return;
         }
-        if (serviceAmountMinor < 0) {
-            throw new IllegalArgumentException("serviceAmountMinor must not be negative");
+        if (serviceFeesAmountMinor < 0) {
+            throw new IllegalArgumentException("serviceFeesAmountMinor must not be negative");
         }
-        this.serviceAmountMinor = serviceAmountMinor;
+        this.serviceFeesAmountMinor = serviceFeesAmountMinor;
         this.currency = requireCurrency(currency);
         if (!paymentCaptured) {
             this.earningAmountMinor = null;
             this.status = Status.PENDING_PAYMENT;
             return;
         }
-        this.earningAmountMinor = calculateEarning(serviceAmountMinor, shareBasisPoints);
+        this.earningAmountMinor = calculateEarning(serviceFeesAmountMinor, shareBasisPoints);
         this.status = Status.ACCRUED;
     }
 
-    private static long calculateEarning(long serviceAmountMinor, int shareBasisPoints) {
-        return BigDecimal.valueOf(serviceAmountMinor)
+    private static long calculateEarning(long serviceFeesAmountMinor, int shareBasisPoints) {
+        return BigDecimal.valueOf(serviceFeesAmountMinor)
                 .multiply(BigDecimal.valueOf(shareBasisPoints))
                 .divide(BigDecimal.valueOf(10000), 0, RoundingMode.HALF_UP)
                 .longValueExact();
@@ -162,8 +162,8 @@ public class GuardianEarning {
         return shareBasisPoints;
     }
 
-    public Long getServiceAmountMinor() {
-        return serviceAmountMinor;
+    public Long getServiceFeesAmountMinor() {
+        return serviceFeesAmountMinor;
     }
 
     public String getCurrency() {

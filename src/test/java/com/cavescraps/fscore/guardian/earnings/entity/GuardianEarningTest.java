@@ -48,7 +48,7 @@ class GuardianEarningTest {
 
     private GuardianEarning earning(
             UUID guardianId,
-            Long serviceAmountMinor,
+            Long serviceFeesAmountMinor,
             String currency,
             boolean paymentCaptured
     ) {
@@ -76,7 +76,7 @@ class GuardianEarningTest {
                 delivery,
                 guardianId,
                 9000,
-                serviceAmountMinor,
+                serviceFeesAmountMinor,
                 currency,
                 paymentCaptured,
                 NOW

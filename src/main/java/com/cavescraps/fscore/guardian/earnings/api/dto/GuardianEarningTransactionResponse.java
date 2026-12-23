@@ -9,7 +9,7 @@ public record GuardianEarningTransactionResponse(
         UUID luggageId,
         UUID deliveryAssignmentId,
         int shareBasisPoints,
-        Long serviceAmountMinor,
+        Long serviceFeesAmountMinor,
         String currency,
         Long earningAmountMinor,
         Status status,

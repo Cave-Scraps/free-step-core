@@ -14,13 +14,19 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "luggage_payment")
 public class LuggagePayment {
+
+    public static final String SERVICE_FEES_ATTRIBUTE = "serviceFees";
 
     public enum PaymentStatus {
         PENDING,
@@ -59,8 +65,9 @@ public class LuggagePayment {
     @Column(name = "quoted_amount_minor", nullable = false)
     private long quotedAmountMinor;
 
-    @Column(name = "service_amount_minor")
-    private Long serviceAmountMinor;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "payment_json", columnDefinition = "jsonb")
+    private Map<String, Long> paymentJson;
 
     @Column(name = "verified_amount_minor")
     private Long verifiedAmountMinor;
@@ -104,6 +111,27 @@ public class LuggagePayment {
         this.verifiedAmountMinor = verifiedAmountMinor;
         this.paymentStatus = Objects.requireNonNull(paymentStatus, "paymentStatus must not be null");
         this.adjustmentStatus = Objects.requireNonNull(adjustmentStatus, "adjustmentStatus must not be null");
+    }
+
+    public LuggagePayment(
+            Luggage luggage,
+            String paymentReferenceId,
+            String currency,
+            Map<String, Long> paymentJson,
+            Long verifiedAmountMinor,
+            PaymentStatus paymentStatus,
+            AdjustmentStatus adjustmentStatus
+    ) {
+        this(
+                luggage,
+                paymentReferenceId,
+                currency,
+                0L,
+                verifiedAmountMinor,
+                paymentStatus,
+                adjustmentStatus
+        );
+        recordPaymentJson(paymentJson);
     }
 
     @PrePersist
@@ -165,15 +193,37 @@ public class LuggagePayment {
         return verifiedAmountMinor;
     }
 
-    public Long getServiceAmountMinor() {
-        return serviceAmountMinor;
+    public Map<String, Long> getPaymentJson() {
+        return paymentJson == null ? null : Map.copyOf(paymentJson);
     }
 
-    public void recordServiceAmountMinor(long serviceAmountMinor) {
-        if (serviceAmountMinor < 0) {
-            throw new IllegalArgumentException("serviceAmountMinor must not be negative");
+    public Long getServiceFeesMinor() {
+        return paymentJson == null ? null : paymentJson.get(SERVICE_FEES_ATTRIBUTE);
+    }
+
+    public void recordPaymentJson(Map<String, Long> paymentJson) {
+        Objects.requireNonNull(paymentJson, "paymentJson must not be null");
+        LinkedHashMap<String, Long> copy = new LinkedHashMap<>();
+        long totalAmountMinor = 0;
+        for (Map.Entry<String, Long> entry : paymentJson.entrySet()) {
+            String attribute = Objects.requireNonNull(entry.getKey(), "payment attribute must not be null").trim();
+            Long amountMinor = Objects.requireNonNull(entry.getValue(), "payment amount must not be null");
+            if (attribute.isEmpty()) {
+                throw new IllegalArgumentException("payment attribute must not be blank");
+            }
+            if (amountMinor < 0 && SERVICE_FEES_ATTRIBUTE.equals(attribute)) {
+                throw new IllegalArgumentException("serviceFees must not be negative");
+            }
+            if (copy.putIfAbsent(attribute, amountMinor) != null) {
+                throw new IllegalArgumentException("Duplicate payment attribute: " + attribute);
+            }
+            totalAmountMinor = Math.addExact(totalAmountMinor, amountMinor);
         }
-        this.serviceAmountMinor = serviceAmountMinor;
+        if (totalAmountMinor < 0) {
+            throw new IllegalArgumentException("Payment breakdown total must not be negative");
+        }
+        this.paymentJson = copy;
+        this.quotedAmountMinor = totalAmountMinor;
     }
 
     public PaymentStatus getPaymentStatus() {

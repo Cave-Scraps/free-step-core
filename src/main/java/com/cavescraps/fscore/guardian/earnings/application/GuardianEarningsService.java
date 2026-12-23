@@ -129,7 +129,7 @@ public class GuardianEarningsService {
                 ));
         PaymentDetails paymentDetails = paymentDetails(luggage);
         earning.reconcile(
-                paymentDetails.serviceAmountMinor(),
+                paymentDetails.serviceFeesAmountMinor(),
                 paymentDetails.currency(),
                 paymentDetails.paymentCaptured()
         );
@@ -143,7 +143,7 @@ public class GuardianEarningsService {
                 deliveryAssignment,
                 deliveryAssignment.getGuardianId(),
                 shareBasisPoints,
-                paymentDetails.serviceAmountMinor(),
+                paymentDetails.serviceFeesAmountMinor(),
                 paymentDetails.currency(),
                 paymentDetails.paymentCaptured(),
                 recordedAt
@@ -155,10 +155,10 @@ public class GuardianEarningsService {
         if (payment == null) {
             return new PaymentDetails(null, null, false);
         }
-        Long serviceAmountMinor = payment.getServiceAmountMinor();
+        Long serviceFeesAmountMinor = payment.getServiceFeesMinor();
         return new PaymentDetails(
-                serviceAmountMinor,
-                serviceAmountMinor == null ? null : payment.getCurrency(),
+                serviceFeesAmountMinor,
+                serviceFeesAmountMinor == null ? null : payment.getCurrency(),
                 payment.getPaymentStatus() == PaymentStatus.CAPTURED
         );
     }
@@ -169,7 +169,7 @@ public class GuardianEarningsService {
                 earning.getLuggage().getId(),
                 earning.getDeliveryAssignment().getId(),
                 earning.getShareBasisPoints(),
-                earning.getServiceAmountMinor(),
+                earning.getServiceFeesAmountMinor(),
                 earning.getCurrency(),
                 earning.getEarningAmountMinor(),
                 earning.getStatus(),
@@ -189,6 +189,6 @@ public class GuardianEarningsService {
         return rate;
     }
 
-    private record PaymentDetails(Long serviceAmountMinor, String currency, boolean paymentCaptured) {
+    private record PaymentDetails(Long serviceFeesAmountMinor, String currency, boolean paymentCaptured) {
     }
 }
