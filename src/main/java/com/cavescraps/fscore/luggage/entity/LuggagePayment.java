@@ -33,7 +33,8 @@ public class LuggagePayment {
         AUTHORIZED,
         CAPTURED,
         REFUNDED,
-        FAILED
+        FAILED,
+        NOT_REQUIRED
     }
 
     public enum AdjustmentStatus {
@@ -71,6 +72,15 @@ public class LuggagePayment {
 
     @Column(name = "verified_amount_minor")
     private Long verifiedAmountMinor;
+
+    @Column(name = "pricing_version", nullable = false)
+    private long pricingVersion;
+
+    @Column(name = "provider_order_id", length = 255)
+    private String providerOrderId;
+
+    @Column(name = "provider_payment_id", length = 255)
+    private String providerPaymentId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false, length = 32)
@@ -201,6 +211,18 @@ public class LuggagePayment {
         return paymentJson == null ? null : paymentJson.get(SERVICE_FEES_ATTRIBUTE);
     }
 
+    public long getPricingVersion() {
+        return pricingVersion;
+    }
+
+    public String getProviderOrderId() {
+        return providerOrderId;
+    }
+
+    public String getProviderPaymentId() {
+        return providerPaymentId;
+    }
+
     public void recordPaymentJson(Map<String, Long> paymentJson) {
         Objects.requireNonNull(paymentJson, "paymentJson must not be null");
         LinkedHashMap<String, Long> copy = new LinkedHashMap<>();
@@ -222,8 +244,63 @@ public class LuggagePayment {
         if (totalAmountMinor < 0) {
             throw new IllegalArgumentException("Payment breakdown total must not be negative");
         }
+        if (this.paymentJson != null && this.paymentJson.equals(copy)) {
+            return;
+        }
+        if (paymentStatus == PaymentStatus.CAPTURED) {
+            throw new IllegalStateException("A captured payment quote cannot be changed");
+        }
         this.paymentJson = copy;
         this.quotedAmountMinor = totalAmountMinor;
+        this.pricingVersion = Math.addExact(this.pricingVersion, 1);
+        this.paymentStatus = totalAmountMinor == 0 ? PaymentStatus.NOT_REQUIRED : PaymentStatus.PENDING;
+        this.providerOrderId = null;
+        this.providerPaymentId = null;
+    }
+
+    public void recordProviderOrder(String providerOrderId, long amountMinor, String currency) {
+        String normalizedOrderId = normalizeOptional(providerOrderId);
+        if (normalizedOrderId == null) {
+            throw new IllegalArgumentException("providerOrderId must not be blank");
+        }
+        if (amountMinor != quotedAmountMinor || !this.currency.equals(requireCurrency(currency))) {
+            throw new IllegalArgumentException("Payment order must match the current quote");
+        }
+        if (paymentStatus == PaymentStatus.CAPTURED) {
+            throw new IllegalStateException("A captured payment cannot be replaced");
+        }
+        this.providerOrderId = normalizedOrderId;
+        this.providerPaymentId = null;
+        this.paymentStatus = PaymentStatus.PENDING;
+    }
+
+    public void recordProviderVerification(
+            String orderId,
+            String paymentId,
+            String providerStatus,
+            long amountMinor,
+            String currency
+    ) {
+        if (providerOrderId == null || !providerOrderId.equals(orderId)) {
+            throw new IllegalArgumentException("Verified order does not match the stored payment order");
+        }
+        if (amountMinor != quotedAmountMinor || !this.currency.equals(requireCurrency(currency))) {
+            throw new IllegalArgumentException("Verified payment does not match the current quote");
+        }
+        this.providerPaymentId = normalizeOptional(paymentId);
+        if (this.providerPaymentId == null) {
+            throw new IllegalArgumentException("paymentId must not be blank");
+        }
+        String normalizedStatus = Objects.requireNonNull(providerStatus, "providerStatus must not be null")
+                .trim().toUpperCase(java.util.Locale.ROOT);
+        if ("SUCCESS".equals(normalizedStatus)) {
+            this.paymentStatus = PaymentStatus.CAPTURED;
+            this.verifiedAmountMinor = amountMinor;
+        } else if ("FAILED".equals(normalizedStatus) || "CANCELLED".equals(normalizedStatus)) {
+            this.paymentStatus = PaymentStatus.FAILED;
+        } else {
+            this.paymentStatus = PaymentStatus.PENDING;
+        }
     }
 
     public PaymentStatus getPaymentStatus() {

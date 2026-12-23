@@ -67,7 +67,9 @@ public class BffSecurityConfig {
                                 "/api/v1/stores/registrations/me",
                                 "/api/v1/guardian/stores",
                                 "/api/v1/guardian/bookings/*/location",
-                                "/api/v1/customer/bookings/*/tracking")
+                                "/api/v1/customer/bookings/*/tracking",
+                                "/api/v1/customer/bookings/*/pickup-acknowledgment",
+                                "/api/v1/customer/bookings/*/delivery-acknowledgment")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/dispatcher/delivery-exceptions")
@@ -81,13 +83,19 @@ public class BffSecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/customer/register", "/api/v1/customer/refresh",
                                 "/api/v1/customer/logout", "/api/v1/customer/bookings",
+                                "/api/v1/customer/bookings/*/pickup-acknowledgment",
+                                "/api/v1/customer/bookings/*/delivery-acknowledgment",
+                                "/api/v1/customer/bookings/*/payments/verify",
                                 "/api/v1/guardian/register",
                                 "/api/v1/dispatcher/bookings/*/pickup-assignment",
                                 "/api/v1/guardian/bookings/*/accept-pickup",
                                 "/api/v1/guardian/bookings/*/pickup-completion",
+                                "/api/v1/guardian/bookings/*/pickup-details/final",
+                                "/api/v1/guardian/bookings/*/pickup-arrival",
                                 "/api/v1/guardian/bookings/*/pickup-otp",
                                 "/api/v1/guardian/bookings/*/pickup-exceptions",
                                 "/api/v1/guardian/bookings/*/delivery-otp",
+                                "/api/v1/guardian/bookings/*/delivery-arrival",
                                 "/api/v1/guardian/bookings/*/delivery-completion",
                                 "/api/v1/guardian/bookings/*/delivery-exceptions",
                                 "/api/v1/guardian/earnings/withdrawals",

@@ -85,6 +85,18 @@ public class GuardianPickupController {
                 .build();
     }
 
+    @PostMapping("/api/v1/guardian/bookings/{luggageId}/pickup-arrival")
+    public ResponseEntity<Void> arriveAtPickup(
+            @PathVariable UUID luggageId,
+            HttpServletRequest request
+    ) {
+        UUID guardianId = parseSubject(authenticatedUser(request).subjectId());
+        pickupService.arriveAtPickup(luggageId, guardianId);
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .build();
+    }
+
     @GetMapping("/api/v1/guardian/bookings/{luggageId}/pickup-details")
     public ResponseEntity<GuardianPickupDetails> pickupDetails(
             @PathVariable UUID luggageId,

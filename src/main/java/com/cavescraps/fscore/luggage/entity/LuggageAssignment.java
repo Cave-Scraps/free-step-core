@@ -37,6 +37,9 @@ public class LuggageAssignment {
         ASSIGNED,
         ACCEPTED,
         IN_PROGRESS,
+        AWAITING_CUSTOMER_ACKNOWLEDGMENT,
+        CUSTOMER_ACKNOWLEDGED,
+        CUSTOMER_ACKNOWLEDGMENT_REJECTED,
         COMPLETED,
         FAILED,
         REASSIGNED,
@@ -199,6 +202,36 @@ public class LuggageAssignment {
         this.acceptedAt = Objects.requireNonNull(acceptedAt, "acceptedAt must not be null");
     }
 
+    public void startPickup() {
+        if (legType != LegType.PICKUP || status != AssignmentStatus.ACCEPTED) {
+            throw new IllegalStateException("Only an accepted pickup can be started");
+        }
+        status = AssignmentStatus.IN_PROGRESS;
+    }
+
+    public void awaitCustomerAcknowledgment() {
+        if ((legType != LegType.PICKUP && legType != LegType.DELIVERY)
+                || (status != AssignmentStatus.IN_PROGRESS
+                && status != AssignmentStatus.CUSTOMER_ACKNOWLEDGMENT_REJECTED)) {
+            throw new IllegalStateException("Only an in-progress leg can request customer acknowledgment");
+        }
+        status = AssignmentStatus.AWAITING_CUSTOMER_ACKNOWLEDGMENT;
+    }
+
+    public void rejectCustomerAcknowledgment() {
+        if (status != AssignmentStatus.AWAITING_CUSTOMER_ACKNOWLEDGMENT) {
+            throw new IllegalStateException("Customer acknowledgment is not pending");
+        }
+        status = AssignmentStatus.CUSTOMER_ACKNOWLEDGMENT_REJECTED;
+    }
+
+    public void recordCustomerAcknowledgment() {
+        if (status != AssignmentStatus.AWAITING_CUSTOMER_ACKNOWLEDGMENT) {
+            throw new IllegalStateException("Customer acknowledgment is not pending");
+        }
+        status = AssignmentStatus.CUSTOMER_ACKNOWLEDGED;
+    }
+
     public Instant getAssignedAt() {
         return assignedAt;
     }
@@ -217,9 +250,8 @@ public class LuggageAssignment {
     }
 
     public void completePickup(Instant completedAt) {
-        if (legType != LegType.PICKUP
-                || (status != AssignmentStatus.ACCEPTED && status != AssignmentStatus.IN_PROGRESS)) {
-            throw new IllegalStateException("Only an accepted pickup leg can be completed");
+        if (legType != LegType.PICKUP || status != AssignmentStatus.CUSTOMER_ACKNOWLEDGED) {
+            throw new IllegalStateException("Pickup can only complete after customer acknowledgment");
         }
         Instant completionTime = Objects.requireNonNull(completedAt, "completedAt must not be null");
         status = AssignmentStatus.COMPLETED;
@@ -246,7 +278,10 @@ public class LuggageAssignment {
         if (legType != LegType.DELIVERY
                 || (status != AssignmentStatus.ASSIGNED
                 && status != AssignmentStatus.ACCEPTED
-                && status != AssignmentStatus.IN_PROGRESS)) {
+                && status != AssignmentStatus.IN_PROGRESS
+                && status != AssignmentStatus.AWAITING_CUSTOMER_ACKNOWLEDGMENT
+                && status != AssignmentStatus.CUSTOMER_ACKNOWLEDGED
+                && status != AssignmentStatus.CUSTOMER_ACKNOWLEDGMENT_REJECTED)) {
             throw new IllegalStateException("Only an active delivery leg can be marked failed");
         }
         this.deliveryFailureReasonCode = Objects.requireNonNull(reasonCode, "reasonCode must not be null");
@@ -275,8 +310,8 @@ public class LuggageAssignment {
     }
 
     public void completeDelivery(Instant completedAt) {
-        if (legType != LegType.DELIVERY || status != AssignmentStatus.IN_PROGRESS) {
-            throw new IllegalStateException("Only an in-progress delivery leg can be completed");
+        if (legType != LegType.DELIVERY || status != AssignmentStatus.CUSTOMER_ACKNOWLEDGED) {
+            throw new IllegalStateException("Delivery can only complete after customer acknowledgment");
         }
         this.status = AssignmentStatus.COMPLETED;
         this.completedAt = Objects.requireNonNull(completedAt, "completedAt must not be null");
@@ -284,7 +319,11 @@ public class LuggageAssignment {
 
     public void cancelPickup(Instant cancelledAt) {
         if (legType != LegType.PICKUP
-                || (status != AssignmentStatus.ACCEPTED && status != AssignmentStatus.IN_PROGRESS)) {
+                || (status != AssignmentStatus.ACCEPTED
+                && status != AssignmentStatus.IN_PROGRESS
+                && status != AssignmentStatus.AWAITING_CUSTOMER_ACKNOWLEDGMENT
+                && status != AssignmentStatus.CUSTOMER_ACKNOWLEDGED
+                && status != AssignmentStatus.CUSTOMER_ACKNOWLEDGMENT_REJECTED)) {
             throw new IllegalStateException("Only an accepted pickup leg can be cancelled");
         }
         this.status = AssignmentStatus.CANCELLED;

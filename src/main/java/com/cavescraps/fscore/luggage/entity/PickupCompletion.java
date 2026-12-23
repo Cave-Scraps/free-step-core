@@ -34,7 +34,10 @@ public class PickupCompletion {
     @Column(name = "customer_acknowledged", nullable = false)
     private boolean customerAcknowledged;
 
-    @Column(name = "completed_at", nullable = false, updatable = false)
+    @Column(name = "quote_version", nullable = false)
+    private long quoteVersion;
+
+    @Column(name = "completed_at")
     private Instant completedAt;
 
     @OneToMany(mappedBy = "pickupCompletion", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -45,22 +48,21 @@ public class PickupCompletion {
 
     public PickupCompletion(
             LuggageAssignment assignment,
-            boolean customerAcknowledged,
-            Instant completedAt
+            long quoteVersion
     ) {
         this.assignment = Objects.requireNonNull(assignment, "assignment must not be null");
-        if (!customerAcknowledged) {
-            throw new IllegalArgumentException("customer acknowledgement is required");
+        if (quoteVersion < 1) {
+            throw new IllegalArgumentException("quoteVersion must be positive");
+        }
+        this.quoteVersion = quoteVersion;
+    }
+
+    public void complete(Instant completedAt) {
+        if (this.completedAt != null) {
+            throw new IllegalStateException("Pickup is already completed");
         }
         this.customerAcknowledged = true;
         this.completedAt = Objects.requireNonNull(completedAt, "completedAt must not be null");
-    }
-
-    @PrePersist
-    protected void onCreate() {
-        if (completedAt == null) {
-            throw new IllegalStateException("completedAt must be set");
-        }
     }
 
     public void addPiece(PickupVerifiedPiece piece) {
@@ -83,6 +85,10 @@ public class PickupCompletion {
 
     public Instant getCompletedAt() {
         return completedAt;
+    }
+
+    public long getQuoteVersion() {
+        return quoteVersion;
     }
 
     public List<PickupVerifiedPiece> getPieces() {

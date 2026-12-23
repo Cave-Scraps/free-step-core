@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.cavescraps.fscore.delivery.api.dto.DeliveryCompletionRequest;
 import com.cavescraps.fscore.delivery.api.dto.DeliveryCompletionResponse;
+import com.cavescraps.fscore.delivery.api.dto.DeliveryArrivalResponse;
 import com.cavescraps.fscore.delivery.api.dto.DeliveryExceptionRequest;
 import com.cavescraps.fscore.delivery.api.dto.DeliveryExceptionResponse;
 import com.cavescraps.fscore.delivery.entity.DeliveryException;
@@ -20,11 +21,18 @@ import com.cavescraps.fscore.delivery.entity.DeliveryException.EscalationStatus;
 import com.cavescraps.fscore.delivery.repository.DeliveryExceptionRepository;
 import com.cavescraps.fscore.guardian.application.GuardianService;
 import com.cavescraps.fscore.guardian.earnings.application.GuardianEarningsService;
+import com.cavescraps.fscore.booking.application.CustomerLifecycleService;
+import com.cavescraps.fscore.luggage.entity.CustomerAcknowledgment;
+import com.cavescraps.fscore.luggage.entity.CustomerAcknowledgment.Stage;
+import com.cavescraps.fscore.luggage.entity.CustomerAcknowledgment.Status;
+import com.cavescraps.fscore.luggage.entity.LuggagePayment;
 import com.cavescraps.fscore.luggage.entity.Luggage;
 import com.cavescraps.fscore.luggage.entity.LuggageAssignment;
 import com.cavescraps.fscore.luggage.entity.LuggageAssignment.AssignmentStatus;
 import com.cavescraps.fscore.luggage.entity.LuggageAssignment.LegType;
 import com.cavescraps.fscore.luggage.repository.LuggageAssignmentRepository;
+import com.cavescraps.fscore.luggage.repository.CustomerAcknowledgmentRepository;
+import com.cavescraps.fscore.luggage.repository.LuggagePaymentRepository;
 import com.cavescraps.fscore.luggage.repository.LuggageRepository;
 import com.cavescraps.fscore.store.entity.LuggageStorageLocation;
 import com.cavescraps.fscore.store.entity.LuggageStorageLocation.LocationType;
@@ -37,7 +45,10 @@ public class DeliveryService {
     private static final List<AssignmentStatus> ACTIVE_DELIVERY = List.of(
             AssignmentStatus.ASSIGNED,
             AssignmentStatus.ACCEPTED,
-            AssignmentStatus.IN_PROGRESS
+            AssignmentStatus.IN_PROGRESS,
+            AssignmentStatus.AWAITING_CUSTOMER_ACKNOWLEDGMENT,
+            AssignmentStatus.CUSTOMER_ACKNOWLEDGED,
+            AssignmentStatus.CUSTOMER_ACKNOWLEDGMENT_REJECTED
     );
 
     private final LuggageRepository luggageRepository;
@@ -46,6 +57,9 @@ public class DeliveryService {
     private final DeliveryExceptionRepository deliveryExceptionRepository;
     private final GuardianService guardianService;
     private final GuardianEarningsService guardianEarningsService;
+    private final CustomerLifecycleService customerLifecycleService;
+    private final CustomerAcknowledgmentRepository acknowledgmentRepository;
+    private final LuggagePaymentRepository paymentRepository;
     private final Clock clock;
 
     public DeliveryService(
@@ -55,6 +69,9 @@ public class DeliveryService {
             DeliveryExceptionRepository deliveryExceptionRepository,
             GuardianService guardianService,
             GuardianEarningsService guardianEarningsService,
+            CustomerLifecycleService customerLifecycleService,
+            CustomerAcknowledgmentRepository acknowledgmentRepository,
+            LuggagePaymentRepository paymentRepository,
             Clock clock
     ) {
         this.luggageRepository = Objects.requireNonNull(luggageRepository, "luggageRepository must not be null");
@@ -67,12 +84,43 @@ public class DeliveryService {
         this.guardianService = Objects.requireNonNull(guardianService, "guardianService must not be null");
         this.guardianEarningsService = Objects.requireNonNull(
                 guardianEarningsService, "guardianEarningsService must not be null");
+        this.customerLifecycleService = Objects.requireNonNull(customerLifecycleService);
+        this.acknowledgmentRepository = Objects.requireNonNull(acknowledgmentRepository);
+        this.paymentRepository = Objects.requireNonNull(paymentRepository);
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    }
+
+    @Transactional
+    public DeliveryArrivalResponse arriveAtDrop(UUID luggageId, UUID guardianId) {
+        CustodyContext context = requireGuardianCustody(luggageId, guardianId, true);
+        Instant arrivedAt = Instant.now(clock);
+        LuggageAssignment assignment = context.deliveryAssignment();
+        if (assignment == null) {
+            assignment = createDeliveryAssignment(
+                    context, guardianId, context.luggage().getDropoffLocationRef(), arrivedAt);
+        }
+        if (assignment.getStatus() != AssignmentStatus.AWAITING_CUSTOMER_ACKNOWLEDGMENT) {
+            try {
+                assignment.awaitCustomerAcknowledgment();
+            } catch (IllegalStateException ex) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
+            }
+        }
+        CustomerAcknowledgment acknowledgment =
+                customerLifecycleService.createDeliveryAcknowledgment(context.luggage(), assignment);
+        return new DeliveryArrivalResponse(
+                luggageId,
+                assignment.getId(),
+                acknowledgment.getQuoteVersion(),
+                acknowledgment.getQuotedAmountMinor(),
+                acknowledgment.getCurrency()
+        );
     }
 
     @Transactional(readOnly = true)
     public void requestDeliveryOtp(UUID luggageId, UUID guardianId) {
-        requireGuardianCustody(luggageId, guardianId, false);
+        CustodyContext context = requireGuardianCustody(luggageId, guardianId, false);
+        requireDeliveryGate(context);
         // TODO: Ask the Notification service to send a delivery OTP to the customer.
         throw new ResponseStatusException(
                 HttpStatus.NOT_IMPLEMENTED, "Notification service integration is pending");
@@ -87,19 +135,51 @@ public class DeliveryService {
         Objects.requireNonNull(request, "request must not be null");
         request.validate();
         CustodyContext context = requireGuardianCustody(luggageId, guardianId, true);
-        // TODO: Ask the Notification service to validate request.customerOtp() before completing delivery.
+        LuggageAssignment deliveryAssignment = requireDeliveryGate(context);
+        validateDeliveryOtp(request.customerOtp(), luggageId, guardianId);
 
         Instant deliveredAt = Instant.now(clock);
-        LuggageAssignment deliveryAssignment = context.deliveryAssignment();
-        if (deliveryAssignment == null) {
-            deliveryAssignment = createDeliveryAssignment(
-                    context, guardianId, context.luggage().getDropoffLocationRef(), deliveredAt);
-        }
         deliveryAssignment.setDeliveryDropoffLocationRef(context.luggage().getDropoffLocationRef());
         deliveryAssignment.completeDelivery(deliveredAt);
         context.luggage().recordActualDeliveryTime(deliveredAt);
         guardianEarningsService.recordDeliveryCompletion(context.luggage(), deliveryAssignment);
         return new DeliveryCompletionResponse(context.luggage().getId(), guardianId, deliveredAt);
+    }
+
+    private void validateDeliveryOtp(String customerOtp, UUID luggageId, UUID guardianId) {
+        // Fail closed until Notification provides OTP verification.
+        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "Notification OTP validation is pending");
+    }
+
+    private LuggageAssignment requireDeliveryGate(CustodyContext context) {
+        LuggageAssignment assignment = context.deliveryAssignment();
+        if (assignment == null || assignment.getStatus() != AssignmentStatus.CUSTOMER_ACKNOWLEDGED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Customer delivery acknowledgment is required");
+        }
+        LuggagePayment payment = paymentRepository.findByLuggage_Id(context.luggage().getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Pricing quote is unavailable"));
+        CustomerAcknowledgment deliveryAcknowledgment = acknowledgmentRepository
+                .findFirstByAssignment_IdAndStageOrderByQuoteVersionDesc(assignment.getId(), Stage.DELIVERY)
+                .filter(row -> row.getStatus() == Status.ACCEPTED)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Customer delivery acknowledgment is required"));
+        if (deliveryAcknowledgment.getQuoteVersion() != payment.getPricingVersion()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The acknowledged quote is no longer current");
+        }
+        CustomerAcknowledgment pickupAcknowledgment = acknowledgmentRepository
+                .findFirstByAssignment_IdAndStageOrderByQuoteVersionDesc(
+                        context.pickupAssignment().getId(), Stage.PICKUP)
+                .filter(row -> row.getStatus() == Status.ACCEPTED)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Accepted pickup acknowledgment is required"));
+        if (pickupAcknowledgment.getPaymentTiming() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Customer payment timing is missing");
+        }
+        if (payment.getPaymentStatus() != LuggagePayment.PaymentStatus.CAPTURED
+                && payment.getPaymentStatus() != LuggagePayment.PaymentStatus.NOT_REQUIRED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment must be verified before delivery");
+        }
+        return assignment;
     }
 
     @Transactional

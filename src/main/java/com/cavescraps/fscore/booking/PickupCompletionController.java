@@ -4,6 +4,7 @@ import com.cavescraps.fscore.bff.BastionAuthClient;
 import com.cavescraps.fscore.bff.BffSessionStore;
 import com.cavescraps.fscore.booking.api.dto.PickupCompletionRequest;
 import com.cavescraps.fscore.booking.api.dto.PickupCompletionResponse;
+import com.cavescraps.fscore.booking.api.dto.PickupHandoffRequest;
 import com.cavescraps.fscore.pickup.application.PickupService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,26 +38,46 @@ public class PickupCompletionController {
         this.bastionAuthClient = Objects.requireNonNull(bastionAuthClient, "bastionAuthClient must not be null");
     }
 
-    @PostMapping("/api/v1/guardian/bookings/{luggageId}/pickup-completion")
-    public ResponseEntity<PickupCompletionResponse> completePickup(
+    @PostMapping("/api/v1/guardian/bookings/{luggageId}/pickup-details/final")
+    public ResponseEntity<PickupCompletionResponse> submitFinalPickupDetails(
             @PathVariable UUID luggageId,
             @RequestBody PickupCompletionRequest requestBody,
             HttpServletRequest request
     ) {
         if (requestBody == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pickup completion request is required");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Final pickup details are required");
         }
         PickupCompletionRequest body = requestBody;
         try {
             body.validate();
         } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pickup completion request", ex);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid final pickup details", ex);
         }
         UUID guardianId = parseSubject(authenticatedUser(request).subjectId());
-        PickupCompletionResponse response = pickupService.completePickup(luggageId, guardianId, body);
+        PickupCompletionResponse response = pickupService.submitFinalPickupDetails(luggageId, guardianId, body);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(response);
+    }
+
+    @PostMapping("/api/v1/guardian/bookings/{luggageId}/pickup-completion")
+    public ResponseEntity<PickupCompletionResponse> completePickup(
+            @PathVariable UUID luggageId,
+            @RequestBody PickupHandoffRequest requestBody,
+            HttpServletRequest request
+    ) {
+        if (requestBody == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pickup handoff request is required");
+        }
+        try {
+            requestBody.validate();
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pickup handoff request", ex);
+        }
+        UUID guardianId = parseSubject(authenticatedUser(request).subjectId());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(pickupService.completePickup(luggageId, guardianId, requestBody));
     }
 
     private BastionAuthClient.UserClaims authenticatedUser(HttpServletRequest request) {

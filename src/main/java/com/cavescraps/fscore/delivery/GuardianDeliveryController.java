@@ -4,6 +4,7 @@ import com.cavescraps.fscore.bff.BastionAuthClient;
 import com.cavescraps.fscore.bff.BffSessionStore;
 import com.cavescraps.fscore.delivery.api.dto.DeliveryCompletionRequest;
 import com.cavescraps.fscore.delivery.api.dto.DeliveryCompletionResponse;
+import com.cavescraps.fscore.delivery.api.dto.DeliveryArrivalResponse;
 import com.cavescraps.fscore.delivery.api.dto.DeliveryExceptionRequest;
 import com.cavescraps.fscore.delivery.api.dto.DeliveryExceptionResponse;
 import com.cavescraps.fscore.delivery.application.DeliveryService;
@@ -37,6 +38,17 @@ public class GuardianDeliveryController {
         this.deliveryService = Objects.requireNonNull(deliveryService, "deliveryService must not be null");
         this.bffSessionStore = Objects.requireNonNull(bffSessionStore, "bffSessionStore must not be null");
         this.bastionAuthClient = Objects.requireNonNull(bastionAuthClient, "bastionAuthClient must not be null");
+    }
+
+    @PostMapping("/api/v1/guardian/bookings/{luggageId}/delivery-arrival")
+    public ResponseEntity<DeliveryArrivalResponse> arriveAtDrop(
+            @PathVariable UUID luggageId,
+            HttpServletRequest request
+    ) {
+        UUID guardianId = parseSubject(authenticatedUser(request).subjectId());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(deliveryService.arriveAtDrop(luggageId, guardianId));
     }
 
     @PostMapping("/api/v1/guardian/bookings/{luggageId}/delivery-otp")
