@@ -54,11 +54,8 @@ public class BffSecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET,
-                                "/api/customer/login", "/api/customer/callback", "/api/customer/me",
-                                "/api/customer/profile",
                                 "/api/v1/customer/login", "/api/v1/customer/callback", "/api/v1/customer/me",
                                 "/api/v1/customer/profile",
-                                "/api/guardian/login", "/api/guardian/me", "/api/guardian/profile",
                                 "/api/v1/guardian/login", "/api/v1/guardian/me", "/api/v1/guardian/profile",
                                 "/api/v1/guardian/bookings/pickups",
                                 "/api/v1/guardian/bookings/*/pickup-details",
@@ -74,14 +71,12 @@ public class BffSecurityConfig {
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**")
                         .permitAll()
                         .requestMatchers(HttpMethod.PATCH,
-                                "/api/customer/profile", "/api/v1/customer/profile",
-                                "/api/guardian/profile", "/api/v1/guardian/profile")
+                                "/api/v1/customer/profile", "/api/v1/guardian/profile")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST,
-                                "/api/customer/register", "/api/customer/refresh", "/api/customer/logout",
                                 "/api/v1/customer/register", "/api/v1/customer/refresh",
                                 "/api/v1/customer/logout", "/api/v1/customer/bookings",
-                                "/api/guardian/register", "/api/v1/guardian/register",
+                                "/api/v1/guardian/register",
                                 "/api/v1/dispatcher/bookings/*/pickup-assignment",
                                 "/api/v1/guardian/bookings/*/accept-pickup",
                                 "/api/v1/guardian/bookings/*/pickup-completion",

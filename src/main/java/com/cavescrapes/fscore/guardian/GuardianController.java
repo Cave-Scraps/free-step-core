@@ -22,12 +22,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.cavescrapes.fscore.bff.BffSessionStore;
 import com.cavescrapes.fscore.guardian.application.GuardianService;
 
 @RestController
-@RequestMapping({"/api/guardian", "/api/v1/guardian"})
+@RequestMapping("/api/v1/guardian")
+@Tag(name = "guardian")
 public class GuardianController {
 
     private static final String BFF_COOKIE_NAME = "__Host-Http-FS_SESSION";

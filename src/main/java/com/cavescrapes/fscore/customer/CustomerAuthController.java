@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.cavescrapes.fscore.bff.BastionAuthClient;
 import com.cavescrapes.fscore.bff.BastionOAuthClient;
@@ -33,7 +34,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
-@RequestMapping({"/api/customer", "/api/v1/customer"})
+@RequestMapping("/api/v1/customer")
+@Tag(name = "customer")
 public class CustomerAuthController {
 
     private static final String STATE_ATTRIBUTE = "freestep.customer.oauth.state";
